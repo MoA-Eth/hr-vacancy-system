@@ -30,6 +30,7 @@ class ApplicationListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'reference_code', 'candidate_name', 'candidate_email',
             'vacancy_title', 'vacancy_department', 'status',
+            'exam_datetime', 'exam_location',
             'applied_at', 'updated_at'
         ]
         read_only_fields = ['id', 'reference_code', 'applied_at', 'updated_at']
@@ -45,6 +46,7 @@ class ApplicationDetailSerializer(serializers.ModelSerializer):
         model = Application
         fields = [
             'id', 'reference_code', 'candidate', 'vacancy', 'status',
+            'exam_datetime', 'exam_location',
             'applied_at', 'updated_at', 'interview_count'
         ]
         read_only_fields = ['id', 'reference_code', 'applied_at', 'updated_at']

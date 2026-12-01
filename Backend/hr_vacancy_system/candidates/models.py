@@ -49,6 +49,8 @@ class Application(models.Model):
     candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE, related_name='applications')
     vacancy = models.ForeignKey(Vacancy, on_delete=models.CASCADE, related_name='applications')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='applied')
+    exam_datetime = models.DateTimeField(null=True, blank=True)
+    exam_location = models.CharField(max_length=255, blank=True)
 
     applied_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

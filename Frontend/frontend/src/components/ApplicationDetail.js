@@ -4,6 +4,7 @@ import { applicationAPI } from '../api/applications';
 import { interviewAPI } from '../api/interviews';
 import { AuthContext } from '../context/AuthContext';
 import Layout from './Layout';
+import ExamScheduleModal from './ExamScheduleModal';
 
 function ApplicationDetail() {
   const { id } = useParams();
@@ -14,6 +15,7 @@ function ApplicationDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const [showExamModal, setShowExamModal] = useState(false);
 
   useEffect(() => {
     fetchApplicationDetail();
@@ -35,7 +37,17 @@ function ApplicationDetail() {
     }
   };
 
+  const handleExamSubmit = async (exam) => {
+    await applicationAPI.updateStatus(id, 'shortlisted', '', exam);
+    setShowExamModal(false);
+    fetchApplicationDetail();
+  };
+
   const handleStatusChange = async (newStatus) => {
+    if (newStatus === 'shortlisted') {
+      setShowExamModal(true);
+      return;
+    }
     try {
       await applicationAPI.updateStatus(id, newStatus);
       fetchApplicationDetail();
@@ -130,9 +142,28 @@ function ApplicationDetail() {
             </select>
           )}
           <span className={statusBadge(application.status)}>{application.status}</span>
+          {user?.role !== 'interviewer' && application.status === 'shortlisted' && (
+            <button onClick={() => setShowExamModal(true)} className="btn-secondary">Edit exam</button>
+          )}
           <button onClick={() => navigate('/applications')} className="btn-secondary">← Back</button>
         </div>
       </div>
+
+      {application.status === 'shortlisted' && application.exam_datetime && (
+        <div className="card p-4 mb-5 text-sm text-gray-700">
+          <span className="font-semibold">Written exam:</span>{' '}
+          {new Date(application.exam_datetime).toLocaleString()} — {application.exam_location}
+        </div>
+      )}
+
+      {showExamModal && (
+        <ExamScheduleModal
+          initialDatetime={application.exam_datetime}
+          initialLocation={application.exam_location}
+          onCancel={() => setShowExamModal(false)}
+          onSubmit={handleExamSubmit}
+        />
+      )}
 
       {/* Progress steps */}
       <div className="card p-4 mb-5">

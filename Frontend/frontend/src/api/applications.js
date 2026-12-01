@@ -25,10 +25,11 @@ export const applicationAPI = {
   },
 
   // Update application status
-  updateStatus: async (id, status, notes = '') => {
+  updateStatus: async (id, status, notes = '', extra = {}) => {
     const response = await api.patch(`/applications/${id}/update_status/`, {
       status,
-      notes
+      notes,
+      ...extra
     });
     return response.data;
   },

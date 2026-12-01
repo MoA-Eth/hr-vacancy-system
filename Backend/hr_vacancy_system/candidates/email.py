@@ -4,8 +4,13 @@ All functions use fail_silently=True so a broken SMTP config
 never crashes the API response.
 """
 
+from datetime import timedelta, timezone as dt_timezone
+
 from django.core.mail import send_mail
 from django.conf import settings
+
+# Ethiopia (EAT) is UTC+3 with no daylight saving
+LOCAL_TZ = dt_timezone(timedelta(hours=3))
 
 
 # Human-readable subject lines per status
@@ -142,6 +147,52 @@ def send_interview_scheduled_email(interview):
             recipient_list=[candidate.email],
             fail_silently=True,
         )
+
+
+def send_exam_invitation_email(application, rescheduled=False):
+    """
+    Tell a shortlisted candidate they are selected for the written exam,
+    with the date, time and place. Silently skips if no email is available.
+    """
+    candidate_email = getattr(application.candidate, 'email', None)
+    if not candidate_email or not application.exam_datetime:
+        return
+
+    exam_local = application.exam_datetime.astimezone(LOCAL_TZ)
+    exam_when = exam_local.strftime('%A, %d %B %Y at %I:%M %p')
+    title = application.vacancy.title
+
+    if rescheduled:
+        subject = f"Updated written exam schedule — {title}"
+        intro = (
+            f"The schedule of your written exam for the position of {title} "
+            f"has been updated. Please note the new details below.\n\n"
+        )
+    else:
+        subject = f"You have been selected for the written exam — {title}"
+        intro = (
+            f"We are pleased to inform you that you have been shortlisted and "
+            f"selected to sit the written exam for the position of {title}.\n\n"
+        )
+
+    body = (
+        f"Dear {application.candidate.full_name},\n\n"
+        f"{intro}"
+        f"  Date & Time : {exam_when} (East Africa Time)\n"
+        f"  Place       : {application.exam_location}\n\n"
+        f"Please arrive on time and bring a valid ID.\n\n"
+        f"Your application reference: {str(application.reference_code)}\n\n"
+        f"Best regards,\n"
+        f"HR Team"
+    )
+
+    send_mail(
+        subject=subject,
+        message=body,
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@hrportal.com'),
+        recipient_list=[candidate_email],
+        fail_silently=True,
+    )
 
 
 def send_status_change_email(application, new_status):

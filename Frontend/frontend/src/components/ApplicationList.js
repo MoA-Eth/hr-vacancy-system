@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { applicationAPI } from '../api/applications';
 import { AuthContext } from '../context/AuthContext';
 import Layout from './Layout';
+import ExamScheduleModal from './ExamScheduleModal';
 
 function ApplicationList() {
   const [applications, setApplications] = useState([]);
   const [filteredApplications, setFilteredApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [examTarget, setExamTarget] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
@@ -129,7 +131,17 @@ function ApplicationList() {
     document.body.removeChild(link);
   };
 
+  const handleExamSubmit = async (exam) => {
+    await applicationAPI.updateStatus(examTarget.id, 'shortlisted', '', exam);
+    setExamTarget(null);
+    fetchApplications();
+  };
+
   const handleStatusChange = async (appId, newStatus) => {
+    if (newStatus === 'shortlisted') {
+      setExamTarget(applications.find(a => a.id === appId) || { id: appId });
+      return;
+    }
     try {
       await applicationAPI.updateStatus(appId, newStatus);
       fetchApplications();
@@ -226,6 +238,15 @@ function ApplicationList() {
           Export CSV
         </button>
       </div>
+
+      {examTarget && (
+        <ExamScheduleModal
+          initialDatetime={examTarget.exam_datetime}
+          initialLocation={examTarget.exam_location}
+          onCancel={() => setExamTarget(null)}
+          onSubmit={handleExamSubmit}
+        />
+      )}
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">

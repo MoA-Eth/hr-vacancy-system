@@ -9,7 +9,10 @@ from .serializers import (
     CandidateSerializer, ApplicationListSerializer, ApplicationDetailSerializer,
     ApplicationCreateSerializer, InterviewSerializer, ApplicationStatusHistorySerializer
 )
-from .email import send_status_change_email, send_interview_scheduled_email
+from .email import send_status_change_email, send_interview_scheduled_email, send_exam_invitation_email
+from datetime import timezone as dt_timezone
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 
 class CandidateViewSet(viewsets.ModelViewSet):
@@ -134,9 +137,26 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        exam_datetime = None
+        exam_location = ''
+        if new_status == 'shortlisted':
+            exam_location = (request.data.get('exam_location') or '').strip()
+            raw_dt = request.data.get('exam_datetime')
+            exam_datetime = parse_datetime(raw_dt) if isinstance(raw_dt, str) else None
+            if not exam_datetime or not exam_location:
+                return Response(
+                    {'error': 'Exam date/time and exam location are required to shortlist a candidate'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            if timezone.is_naive(exam_datetime):
+                exam_datetime = timezone.make_aware(exam_datetime, dt_timezone.utc)
+
         # Update status
         old_status = application.status
         application.status = new_status
+        if new_status == 'shortlisted':
+            application.exam_datetime = exam_datetime
+            application.exam_location = exam_location
         application.save()
         
         # Log the change
@@ -148,7 +168,10 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         )
 
         # Notify the candidate by email (silently — never crashes the response)
-        send_status_change_email(application, new_status)
+        if new_status == 'shortlisted':
+            send_exam_invitation_email(application, rescheduled=(old_status == 'shortlisted'))
+        else:
+            send_status_change_email(application, new_status)
 
         return Response({
             'message': f'Status updated from {old_status} to {new_status}',
